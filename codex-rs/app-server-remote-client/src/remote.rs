@@ -66,6 +66,8 @@ use url::Url;
 
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(10);
 const INITIALIZE_TIMEOUT: Duration = Duration::from_secs(10);
+// A local plugin catalog can exceed 256 MiB in one response, even with compression.
+const LOCAL_APP_SERVER_MAX_WEBSOCKET_MESSAGE_SIZE: usize = 512 << 20;
 const REMOTE_APP_SERVER_MAX_WEBSOCKET_MESSAGE_SIZE: usize = 128 << 20;
 // Tungstenite still needs an HTTP request URI for the WebSocket handshake;
 // the bytes travel over the Unix socket, not TCP.
@@ -255,8 +257,13 @@ impl RemoteAppServerClient {
     where
         S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
     {
-        let mut stream =
-            RemoteWebSocket::from_handshake(stream, REMOTE_APP_SERVER_MAX_WEBSOCKET_MESSAGE_SIZE)?;
+        // Enforce the same bound on the decoded message as on its wire representation.
+        let max_message_size = stream
+            .0
+            .get_config()
+            .max_message_size
+            .unwrap_or(REMOTE_APP_SERVER_MAX_WEBSOCKET_MESSAGE_SIZE);
+        let mut stream = RemoteWebSocket::from_handshake(stream, max_message_size)?;
         // Notifications can arrive before the initialize response. Keep their
         // queue positions and coalesce progress across the handshake.
         let (event_tx, event_rx) = event_queue::channel(channel_capacity);
@@ -787,7 +794,7 @@ async fn connect_websocket_endpoint(
     }
 
     ensure_rustls_crypto_provider();
-    let websocket_config = remote_websocket_config();
+    let websocket_config = remote_websocket_config(REMOTE_APP_SERVER_MAX_WEBSOCKET_MESSAGE_SIZE);
     let stream = timeout(
         CONNECT_TIMEOUT,
         connect_async_with_config(
@@ -841,7 +848,7 @@ async fn connect_unix_socket_endpoint(
         #[cfg(windows)]
         SocketPeerPolicy::NonElevatedCurrentUser => stream.ensure_non_elevated_peer()?,
     }
-    let websocket_config = remote_websocket_config();
+    let websocket_config = remote_websocket_config(LOCAL_APP_SERVER_MAX_WEBSOCKET_MESSAGE_SIZE);
     let stream = timeout(
         CONNECT_TIMEOUT,
         client_async_with_config(request, stream, Some(websocket_config)),
@@ -871,10 +878,10 @@ fn websocket_request(url: &str) -> Result<Request, TungsteniteError> {
     Ok(request)
 }
 
-fn remote_websocket_config() -> WebSocketConfig {
+fn remote_websocket_config(max_bytes: usize) -> WebSocketConfig {
     WebSocketConfig::default()
-        .max_frame_size(Some(REMOTE_APP_SERVER_MAX_WEBSOCKET_MESSAGE_SIZE))
-        .max_message_size(Some(REMOTE_APP_SERVER_MAX_WEBSOCKET_MESSAGE_SIZE))
+        .max_frame_size(Some(max_bytes))
+        .max_message_size(Some(max_bytes))
 }
 
 async fn initialize_remote_connection<S>(
