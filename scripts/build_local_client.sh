@@ -26,7 +26,11 @@ sed -i '' -e '/^source = "git+https:\/\/github.com\/openai-oss-forks\/rusty_v8.g
 export CARGO_TARGET_DIR="$root/.cache/local/target"
 export CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-7}"
-export DYLD_FALLBACK_LIBRARY_PATH="$(rustup run "$channel" rustc --print sysroot)/lib${DYLD_FALLBACK_LIBRARY_PATH:+:$DYLD_FALLBACK_LIBRARY_PATH}"
-rustup run "$channel" cargo test --locked -p codex-app-server-remote-client
-rustup run "$channel" cargo build --locked -p codex-cli --bin codex
+# An existing rustc earlier on PATH can otherwise be invoked by the pinned Cargo.
+compiler=$(rustup which --toolchain "$channel" rustc)
+export PATH="$(dirname "$compiler"):$PATH"
+export DYLD_FALLBACK_LIBRARY_PATH="$(rustc --print sysroot)/lib${DYLD_FALLBACK_LIBRARY_PATH:+:$DYLD_FALLBACK_LIBRARY_PATH}"
+rustc --version
+cargo test --locked -p codex-app-server-remote-client
+cargo build --locked -p codex-cli --bin codex
 echo "$CARGO_TARGET_DIR/debug/codex"
