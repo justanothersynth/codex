@@ -25,12 +25,12 @@ git fetch upstream tag rust-v0.180.0
 git merge rust-v0.180.0
 ```
 
-On macOS, the manual build helper builds committed source from HEAD. It uses the pinned toolchain, runs the transport tests and builds a development client in the ignored cache. It checks out the pinned V8 crate without fetching Chromium submodules. Review the helper if release packaging changes.
+On macOS, the manual build helper builds committed source from HEAD. It uses the pinned toolchain, runs the transport tests and builds an optimized release client in the ignored cache. It checks out the pinned V8 crate without fetching Chromium submodules. Review the helper if release packaging changes.
 
 ```sh
 rustup toolchain install "$(sed -n 's/^channel = "\(.*\)"/\1/p' codex-rs/rust-toolchain.toml)" --profile minimal
 scripts/build_local_client.sh
-python3 scripts/check_plugin_browser.py --client .cache/local/target/debug/codex --server codex --minimum 20000
+python3 scripts/check_plugin_browser.py --client .cache/local/target/release/codex --server codex --minimum 20000
 ```
 
 Use the matching official app server for the final check. Install the tested client only for local socket sessions. The build helper never replaces a global executable.

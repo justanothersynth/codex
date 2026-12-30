@@ -24,13 +24,13 @@ sed -i '' 's|^v8 = { git = .*|v8 = { path = "../v8" }|' Cargo.toml
 sed -i '' -e '/^source = "git+https:\/\/github.com\/openai-oss-forks\/rusty_v8.git/d' \
     -e "s/^version = \"0.0.0\"$/version = \"$version\"/" Cargo.lock
 export CARGO_TARGET_DIR="$root/.cache/local/target"
-export CARGO_PROFILE_DEV_DEBUG=0 CARGO_INCREMENTAL=0
+export CARGO_PROFILE_RELEASE_DEBUG=0 CARGO_PROFILE_RELEASE_STRIP=symbols
 export CARGO_BUILD_JOBS="${CARGO_BUILD_JOBS:-7}"
 # An existing rustc earlier on PATH can otherwise be invoked by the pinned Cargo.
 compiler=$(rustup which --toolchain "$channel" rustc)
 export PATH="$(dirname "$compiler"):$PATH"
 export DYLD_FALLBACK_LIBRARY_PATH="$(rustc --print sysroot)/lib${DYLD_FALLBACK_LIBRARY_PATH:+:$DYLD_FALLBACK_LIBRARY_PATH}"
 rustc --version
-cargo test --locked -p codex-app-server-remote-client
-cargo build --locked -p codex-cli --bin codex
-echo "$CARGO_TARGET_DIR/debug/codex"
+cargo test --release --locked -p codex-app-server-remote-client
+cargo build --release --locked -p codex-cli --bin codex
+echo "$CARGO_TARGET_DIR/release/codex"
